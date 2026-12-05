@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, CalendarRange, Dumbbell, ScanLine } from 'lucide-react';
 import { api, clearToken, useAction } from './api';
-import { Alert, Brand, Button, Field, Password } from './ui';
+import { Alert, Brand, BrandName, Button, Field, Password } from './ui';
 
 const features = [
   [CalendarRange, 'Plan Workouts', 'Build a weekly schedule around your equipment and goals.'],
@@ -28,7 +28,7 @@ export function Landing({ user }) {
         {features.map(([Icon, title, copy]) => <article className="panel" key={title}><Icon size={22} /><h2>{title}</h2><p>{copy}</p></article>)}
       </section>
     </main>
-    <footer className="public-footer">GYMBRW: ELITE</footer>
+    <footer className="public-footer"><BrandName /></footer>
   </div>;
 }
 

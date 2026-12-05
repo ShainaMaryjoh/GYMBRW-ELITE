@@ -14,9 +14,16 @@ export const minutes = seconds => Math.round(seconds / 60);
 export const clockText = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
 export const titleCase = value => String(value || '').toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 
+export const BRAND_PREFIX = 'GYMBRW - ';
+export const BRAND_ELITE = 'ELITE';
+
+export function BrandName() {
+  return <>{BRAND_PREFIX}<span className="brand-elite">{BRAND_ELITE}</span></>;
+}
+
 export function Brand({ full = true }) {
-  return <Link to="/" className="brand" aria-label="GYMBRW Elite home"><img src="/logo.png" alt="" />
-    {full && <span>GYMBRW<span className="brand-elite">: ELITE</span></span>}</Link>;
+  return <Link to="/" className="brand" aria-label={BRAND_PREFIX + BRAND_ELITE + ' home'}><img src="/logo.png" alt="" />
+    {full && <span><BrandName /></span>}</Link>;
 }
 
 export function Alert({ error }) {

@@ -123,7 +123,7 @@ button[aria-pressed="true"], .segmented button[aria-pressed="true"] { color: var
 .brand img { width: 42px; height: 42px; object-fit: contain; }
 [data-theme="light"] .brand img, [data-theme="light"] .hero-logo { filter: invert(1); }
 .brand > span { font: 700 1.55rem 'Barlow Condensed', Barlow, sans-serif; letter-spacing: .04em; }
-.brand-elite { color: var(--mist); }
+.brand-elite { color: var(--accent); }
 .app-header { position: sticky; z-index: 5; top: 0; border-radius: 0; border-width: 0 0 1px; }
 .header-inner { max-width: 1290px; margin: auto; min-height: 70px; padding: 0 clamp(1rem, 4.5vw, 4rem); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .tabs { display: flex; gap: .25rem; align-items: center; }
