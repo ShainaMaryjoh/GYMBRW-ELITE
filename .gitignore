@@ -1,0 +1,9 @@
+.local/
+.env
+.env.local
+*.pem
+node_modules/
+dist/
+target/
+private-photos/
+test-results/
