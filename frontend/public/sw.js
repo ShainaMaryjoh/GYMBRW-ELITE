@@ -1,4 +1,4 @@
-const shell = 'gymbrw-shell-v2';
+const shell = 'gymbrw-shell-v3';
 
 async function cacheShell() {
   const cache = await caches.open(shell);
@@ -6,7 +6,7 @@ async function cacheShell() {
   if (!response.ok) throw new Error('Could not fetch the app shell.');
   const html = await response.clone().text();
   const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
-  await cache.addAll(assets);
+  await cache.addAll([...assets, '/fonts/geist.css', '/fonts/geist-sans-1.9.2.woff2']);
   await cache.put('/', response);
 }
 
@@ -36,7 +36,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(request).catch(() => caches.match('/')));
     return;
   }
-  if (url.pathname.startsWith('/assets/') || url.pathname === '/logo.png' || /^\/GYMBRW_Muscle_Hologram_(?:Front|Back)\.png$/.test(url.pathname)) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/fonts/') || url.pathname === '/logo.png' || /^\/GYMBRW_Muscle_Hologram_(?:Front|Back)\.png$/.test(url.pathname)) {
     event.respondWith(caches.open(shell).then(async cache => {
       const cached = await cache.match(request, { ignoreVary: true });
       if (cached) return cached;

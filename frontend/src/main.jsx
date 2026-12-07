@@ -1,13 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Bell, CalendarDays, ClipboardList, Dumbbell, Ellipsis, Home, Settings as Gear, ShieldCheck, Target, Trophy, UserRound } from 'lucide-react';
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
+import { Bell, Ellipsis, Settings as Gear, ShieldCheck, Target, Trophy, UserRound } from 'lucide-react';
 import './styles.css';
 import { api, clearToken, readLocal } from './api';
 import { Alert, Brand, Button, Heading } from './ui';
@@ -17,12 +11,10 @@ import { WorkoutRoute } from './workouts';
 import { Calendar } from './calendar';
 import { Progress } from './progress';
 import { Equipment, Exercises, Scanner } from './exercises';
-import { Leaderboards, Notifications, Quests, Reviews, Settings } from './rewards';
+import { Notifications, Quests, Reviews, Settings } from './rewards';
+import { Leaderboards } from './leaderboards';
+import { PrimaryNavigation } from './navigation';
 
-const primary = [
-  ['/today', 'Today', Home], ['/plan', 'Plan', ClipboardList], ['/calendar', 'Calendar', CalendarDays],
-  ['/progress', 'Progress', Activity], ['/exercises', 'Exercises', Dumbbell],
-];
 const secondary = [
   ['/profile', 'Profile', UserRound], ['/quests', 'Quests', Target], ['/leaderboards', 'Leaderboards', Trophy],
   ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Gear],
@@ -122,8 +114,7 @@ function Shell({ user }) {
     <header className="app-header glass">
       <div className="header-inner">
         <Brand />
-        <nav className="tabs" aria-label="Main navigation">{primary.map(([url, label, Icon]) =>
-          <NavLink to={url} key={url}><Icon size={18} /> <span>{label}</span></NavLink>)}</nav>
+        <PrimaryNavigation />
         <div className="top-actions">
           <Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell size={21} /></Link>
           <div className="more-menu"><Button aria-expanded={more} aria-controls="more-links" className="icon-button" aria-label="More pages" onClick={() => setMore(!more)}><Ellipsis /></Button>

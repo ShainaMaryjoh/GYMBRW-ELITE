@@ -1,0 +1,9 @@
+@font-face {
+  font-family: Geist;
+  src: url('./geist-sans-1.9.2.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root { --font-ui: Geist, system-ui, sans-serif; }

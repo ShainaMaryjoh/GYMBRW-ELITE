@@ -9,8 +9,6 @@
     "sticker": "node ../scripts/sticker.mjs"
   },
   "dependencies": {
-    "@fontsource/barlow": "5.2.8",
-    "@fontsource/barlow-condensed": "5.2.8",
     "jsqr": "1.4.0",
     "lucide-react": "0.468.0",
     "react": "19.2.0",

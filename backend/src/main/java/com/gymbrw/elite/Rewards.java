@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Service
 class RewardsService {
-    static final List<String> TIERS = List.of("Foundation","Active","Consistent","Advanced","Peak","Elite");
+    static final List<String> TIERS = List.of("E", "D", "C", "B", "A", "S");
     final Db db;
     final Clock clock;
     final EliteApplication.Rules rules;
@@ -44,7 +44,7 @@ class RewardsService {
             "xp_per_level", rules.xpPerLevel(), "workouts", count, "assessed", assessed,
             "next_tier", tier+1<TIERS.size() ? TIERS.get(tier+1) : null,
             "next_workouts", tier+1<TIERS.size() ? rules.tierWorkouts().get(tier+1) : null,
-            "milestones", db.list("select tier,achieved_at from tier_milestones where member_id=? order by achieved_at,tier", member));
+            "milestones", db.list("select tier,achieved_at from tier_milestones where member_id=? order by achieved_at, position(tier in 'EDCBAS')", member));
     }
 
     void milestones(long member) {
@@ -53,7 +53,7 @@ class RewardsService {
         for (int i = 0; i <= integer(rank, "tier_index"); i++) {
             String tier = TIERS.get(i);
             if (db.write("insert into tier_milestones(member_id,tier) values (?,?) on conflict do nothing", member, tier) > 0)
-                notify(member, "tier:" + tier, tier + " Training Tier unlocked", "/profile");
+                notify(member, "tier:" + tier, tier + " Rank unlocked", "/profile");
         }
     }
 
@@ -156,16 +156,42 @@ class RewardsService {
     }
 
     List<Map<String, Object>> leaders(String category) {
+        return leaderboardRows(category, null);
+    }
+
+    Map<String, Object> standings(String category, long viewer) {
+        var rows = leaderboardRows(category, viewer);
+        var leaders = rows.stream().filter(row -> row.get("placement") != null).toList();
+        var progress = rows.size() > leaders.size() ? rows.getLast() : null;
+        if (progress != null && leaders.size() == 10) {
+            var cutoff = leaders.getLast();
+            // A tied score is enough when the viewer wins the member ID tie-break.
+            long tieBreak = viewer < number(cutoff, "id") ? 0 : 1;
+            progress.put("xp_to_top_ten", number(cutoff, "xp") - number(progress, "xp") + tieBreak);
+        }
+        return data("category", category, "leaders", leaders, "viewer_id", viewer, "progress", progress);
+    }
+
+    private List<Map<String, Object>> leaderboardRows(String category, Long viewer) {
         if (!Set.of("OVERALL","TRAINING","STRENGTH","ENDURANCE").contains(category)) throw ApiProblem.bad("Unknown leaderboard category.");
         var rows = db.list("""
-            select m.id,m.full_name,p.avatar_key is not null has_avatar,sum(x.amount) xp
-            from xp_awards x join members m on m.id=x.member_id join profiles p on p.member_id=m.id
-            where x.state='AWARDED' and x.amount>0 and m.role='MEMBER' and (?='OVERALL' or x.category=?)
-            group by m.id,p.avatar_key order by xp desc,m.id limit 10
-            """, category, category);
-        for (int i=0; i<rows.size(); i++) {
-            var row = rows.get(i);
-            row.put("placement", i+1);
+            with eligible as (
+                select m.id,m.full_name,p.avatar_key is not null has_avatar,sum(x.amount) xp
+                from xp_awards x join members m on m.id=x.member_id join profiles p on p.member_id=m.id
+                where x.state='AWARDED' and x.amount>0 and m.role='MEMBER' and (?='OVERALL' or x.category=?)
+                group by m.id,p.avatar_key
+            ), top_ten as (
+                select eligible.*,row_number() over (order by xp desc,id) placement
+                from eligible order by xp desc,id limit 10
+            )
+            select * from top_ten
+            union all
+            select m.id,m.full_name,p.avatar_key is not null,coalesce(e.xp,0),null
+            from members m join profiles p on p.member_id=m.id left join eligible e on e.id=m.id
+            where m.id=? and m.role='MEMBER' and not exists (select 1 from top_ten t where t.id=m.id)
+            order by placement nulls last
+            """, category, category, viewer);
+        for (var row : rows) {
             row.put("tier", rank(number(row,"id")).get("tier"));
         }
         return rows;
@@ -206,6 +232,9 @@ class Rewards {
     @GetMapping("/quests") Object quests(@AuthenticationPrincipal SecurityConfig.Viewer v) { return rewards.quests(v.id()); }
     @PutMapping("/quests/{id}") Object quest(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @Valid @RequestBody RewardsService.QuestInput input) { return rewards.saveQuest(v.id(), id, input); }
     @GetMapping("/leaderboards") Object leaderboard(@RequestParam(defaultValue="OVERALL") String category) { return rewards.leaders(category); }
+    @GetMapping("/leaderboards/standings") Object standings(@AuthenticationPrincipal SecurityConfig.Viewer v, @RequestParam(defaultValue="OVERALL") String category) {
+        return rewards.standings(category, v.id());
+    }
     @GetMapping("/reviews") Object reviews() { return rewards.reviews(); }
     @PatchMapping("/reviews/{id}") void review(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @Valid @RequestBody Decision input) { rewards.review(v.id(), id, input.decision); }
     @GetMapping("/notifications")

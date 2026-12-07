@@ -119,7 +119,7 @@ export function Profile({ user, onUser, assessment = false }) {
         <div className="rank-numbers"><strong>{data.rank.xp} XP</strong> · Level {data.rank.level}</div></div>
         <p>{data.rank.workouts} eligible workouts · {data.rank.assessed ? 'Assessment saved' : 'Assessment pending'}</p>
         <Meter value={data.rank.xp % data.rank.xp_per_level} max={data.rank.xp_per_level} />
-        {data.rank.next_tier && <p className="muted">Next tier: {data.rank.next_tier} at {data.rank.next_workouts} eligible workouts{!data.rank.assessed && ' after assessment'}.</p>}
+        {data.rank.next_tier && <p className="muted">{data.rank.next_tier} Rank unlocks at {data.rank.next_workouts} eligible workouts{!data.rank.assessed && ' after your assessment'}.</p>}
         <div className="row wrap">{data.rank.milestones.map(milestone => <Badge key={milestone.tier} tier={milestone.tier} />)}</div>
         <form className="row wrap" onSubmit={event => {
           event.preventDefault();
@@ -186,8 +186,8 @@ export function Plan() {
     <div className="split">
       <div className="stack">
         <section className="panel"><div className="row spread"><h2>Weekly Schedule</h2><Link to="/profile" className="small">Edit training days</Link></div>
-          <div className="week-strip">{week.map((date, i) => <Link className={date === day ? 'selected' : ''} key={date} to={pathDate(date)}>
-            <span>{days[i]}</span><strong>{Number(date.slice(-2))}</strong><small>{sessions.data?.filter(s => s.scheduled_on === date).length || (profile.data?.training_days.split(',').includes(String(i + 1)) ? 'Train' : 'Rest')}</small></Link>)}</div>
+          <div className="week-strip">{week.map((date, i) => <Link aria-current={date === day ? 'date' : undefined} key={date} to={pathDate(date)}>
+            <span>{days[i]}</span><time className="date-number" dateTime={date}>{Number(date.slice(-2))}</time><small>{sessions.data?.filter(s => s.scheduled_on === date).length || (profile.data?.training_days.split(',').includes(String(i + 1)) ? 'Train' : 'Rest')}</small></Link>)}</div>
           <Load query={sessions}>{list => list.length ? <ul className="clean divider">{list.map(s => <li key={s.id} className="row spread wrap">
             <div><strong>{s.title}</strong><div className="muted small">{dateLabel(s.scheduled_on)} · {titleCase(s.context)} · {s.minutes} min · {s.state === 'SCHEDULED' && s.scheduled_on < day ? 'Missed' : titleCase(s.state)}</div></div>
             {s.workout_id ? <Link className="small" to={'/workouts/' + s.workout_id + (s.state === 'COMPLETED' ? '/summary' : '')}>Open</Link> :

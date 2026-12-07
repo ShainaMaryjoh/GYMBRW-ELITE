@@ -134,7 +134,7 @@ function WorkoutEditor({ data, user, update, reload, edit }) {
   return <>
     <Heading title={data.title} back={edit ? workoutPath + '/summary' : '/today'} action={<Button primary onClick={() => setFinish(true)} disabled={queue.pending.length > 0 || queue.status === 'Syncing'}>
       {edit ? 'Save Changes' : 'Complete Workout'}</Button>}>{edit ? 'Edit completed workout' : 'Active Workout'}</Heading>
-    <div className="timer-bar glass row wrap">
+    <div className="timer-bar tabular-nums glass row wrap">
       <div><Clock3 size={18} /> <span>Elapsed</span> <strong>{clockText(elapsed)}</strong></div>
       <div><span>Rest</span> <strong>{clockText(restSeconds)}</strong></div>
       <Button onClick={() => { const next = restSeconds ? 0 : Date.now() + 90000; setRest(next); localStorage.setItem(restKey, JSON.stringify(next)); }}>{restSeconds ? 'Stop Rest' : 'Start 90s Rest'}</Button>
@@ -147,7 +147,7 @@ function WorkoutEditor({ data, user, update, reload, edit }) {
     <div className="stack">
       {data.exercises.map(exercise => {
         const sets = localSets(exercise);
-        return <article className="panel exercise-log" key={exercise.id}>
+        return <article className="panel exercise-log tabular-nums" key={exercise.id}>
           <div className="row spread wrap"><h2><Dumbbell size={19} /> {exercise.name}</h2>
             <Button onClick={() => setPicker(exercise)} disabled={sets.length > 0 || queue.pending.length > 0}>Substitute</Button></div>
           {exercise.previous ? <p className="muted small">Previous · {exercise.metric === 'TIMED' ? exercise.previous.duration_seconds + ' sec' : exercise.previous.weight_kg + ' kg × ' + exercise.previous.reps + ' reps'} · {dateLabel(exercise.previous.workout_day)}</p> :
@@ -273,11 +273,11 @@ function WorkoutSummary({ data }) {
       <div><Clock3 /><strong>{minutes(data.elapsed_seconds)}</strong><span>Minutes</span></div>
       <div><Trophy /><strong>{data.records?.length || 0}</strong><span>Personal records</span></div></section>
     <div className="split">
-      <section className="panel"><h2>Logged Exercises</h2><ul className="clean divider">{data.exercises.filter(e => e.sets.length).map(e => <li key={e.id}><strong>{e.name}</strong>
+      <section className="panel"><h2>Logged Exercises</h2><ul className="clean divider tabular-nums">{data.exercises.filter(e => e.sets.length).map(e => <li key={e.id}><strong>{e.name}</strong>
         <p className="muted">{e.sets.map(s => e.metric === 'TIMED' ? s.duration_seconds + ' sec' : s.weight_kg + ' kg × ' + s.reps).join(' · ')}</p></li>)}</ul>
         {data.notes && <p>{data.notes}</p>}</section>
       <div className="stack"><section className="panel"><h2>Improvements & PRs</h2>
-        {data.records?.length ? <ul className="clean divider">{data.records.map((pr, i) => <li key={i}><strong>{pr.name}</strong><div>{pr.metric === 'DURATION' ? pr.duration_seconds + ' sec' : pr.weight_kg + ' kg × ' + pr.reps}</div></li>)}</ul> : <p className="muted">No new personal records.</p>}
+        {data.records?.length ? <ul className="clean divider tabular-nums">{data.records.map((pr, i) => <li key={i}><strong>{pr.name}</strong><div>{pr.metric === 'DURATION' ? pr.duration_seconds + ' sec' : pr.weight_kg + ' kg × ' + pr.reps}</div></li>)}</ul> : <p className="muted">No new personal records.</p>}
         {data.award && <p>XP · {data.award.state === 'AWARDED' ? '+' + data.award.amount + ' XP' : data.award.state === 'CAPPED' ? 'Daily cap reached' : data.award.state === 'PENDING' ? 'Pending review' : 'Rejected'}</p>}</section>
       <section className="panel"><h2>Next Planned Workout</h2>{data.next ? <><p>{data.next.title} · {dateLabel(data.next.scheduled_on)}</p><Link to={'/calendar?day=' + data.next.scheduled_on}>View Calendar <ArrowRight size={16} /></Link></> :
         <Link to="/plan">Plan a Workout <ArrowRight size={16} /></Link>}</section></div>

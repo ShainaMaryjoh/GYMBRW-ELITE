@@ -53,7 +53,7 @@ export function Calendar() {
           <Button aria-label="Previous month" onClick={() => shift(-1)}><ChevronLeft size={20} /></Button>
           <h2>{monthLabel(month)}</h2><Button aria-label="Next month" onClick={() => shift(1)}><ChevronRight size={20} /></Button>
         </div>}
-        <Load query={query}>{data => <MonthGrid month={month} data={data} selected={selected} onSelect={choose} />}</Load>
+        <Load query={query}>{data => <MonthGrid month={month} data={data} today={today.data?.date} selected={selected} onSelect={choose} />}</Load>
         <div className="row wrap calendar-legend small">
           <span><i className="dot scheduled" /> Scheduled</span><span><Dumbbell size={15} /> Workout</span>
           <span><Trophy size={15} /> PR</span><span><Camera size={15} /> Photo</span>
@@ -73,7 +73,7 @@ export function Calendar() {
   </>;
 }
 
-function MonthGrid({ month, data, selected, onSelect }) {
+function MonthGrid({ month, data, today, selected, onSelect }) {
   const start = month + '-01';
   const offset = (new Date(start + 'T12:00:00Z').getUTCDay() + 6) % 7;
   const [year, m] = month.split('-').map(Number);
@@ -87,10 +87,10 @@ function MonthGrid({ month, data, selected, onSelect }) {
       const workouts = data.workouts.filter(row => row.workout_day === date);
       const photos = data.photos.filter(row => row.taken_on === date).length;
       const prs = workouts.reduce((n, workout) => n + workout.records, 0);
-      return <button key={date} className="calendar-day" aria-pressed={date === selected} aria-label={
+      return <button key={date} className="calendar-day" aria-current={date === today ? 'date' : undefined} aria-pressed={date === selected} aria-label={
         dateLabel(date) + ', ' + scheduled + ' scheduled, ' + workouts.length + ' workouts, ' + prs + ' personal records, ' + photos + ' photos'
       } onClick={() => onSelect(date)}>
-        <strong>{Number(date.slice(-2))}</strong><span className="markers" aria-hidden="true">
+        <time className="date-number" dateTime={date}>{Number(date.slice(-2))}</time><span className="markers" aria-hidden="true">
           {scheduled > 0 && <i className="dot scheduled" />}{workouts.length > 0 && <Dumbbell size={13} />}
           {prs > 0 && <Trophy size={13} />}{photos > 0 && <Camera size={13} />}
         </span>

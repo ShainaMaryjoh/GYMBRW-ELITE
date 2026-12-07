@@ -128,15 +128,17 @@ function Monthly({ date, onMilestone }) {
 }
 
 function Milestone({ text, onClose }) {
-  function download() {
+  async function download() {
+    await document.fonts.ready;
+    const family = getComputedStyle(document.documentElement).fontFamily;
     const canvas = document.createElement('canvas');
     canvas.width = 1000; canvas.height = 540;
     const context = canvas.getContext('2d');
     context.fillStyle = '#000000'; context.fillRect(0, 0, 1000, 540);
     context.strokeStyle = '#a4bcbc'; context.lineWidth = 3; context.strokeRect(32, 32, 936, 476);
-    context.fillStyle = '#a4bcbc'; context.font = 'bold 30px Barlow, sans-serif';
+    context.fillStyle = '#a4bcbc'; context.font = '500 30px ' + family;
     context.fillText('GYMBRW: ELITE', 75, 125);
-    context.fillStyle = '#ffffff'; context.font = 'bold 58px Barlow, sans-serif';
+    context.fillStyle = '#ffffff'; context.font = '700 58px ' + family;
     context.fillText(text, 75, 288, 850);
     const anchor = document.createElement('a');
     anchor.href = canvas.toDataURL(); anchor.download = 'gymbrw-achievement.png'; anchor.click();

@@ -73,7 +73,10 @@ export function Meter({ value, max }) {
   return <progress value={Math.max(0, Math.min(value, max || 1))} max={max || 1} aria-label="Progress" />;
 }
 
-export function Badge({ tier }) { return <span className={'badge tier-' + tier?.toLowerCase()}>{tier || 'Foundation'}</span>; }
+export function Badge({ tier }) {
+  const rank = tier || 'E';
+  return <span className={'badge tier-' + rank.toLowerCase()}>{rank} Rank</span>;
+}
 
 export function Status({ status }) {
   const { id, label, color, Icon, hatched } = getRecoveryStatus(status);

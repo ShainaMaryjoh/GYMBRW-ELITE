@@ -124,7 +124,7 @@ java --class-path $driver scripts/DbRead.java docs/demo-queries.sql
 
 ## Rules and verification
 
-The demo uses Asia/Manila training days, Monday-start weeks, 150 XP per day, 50 workout XP, 100 XP per level and workout-duration flags below 60 seconds or above 14,400. The six training tiers use 0, 1, 5, 12, 25 and 50 eligible workouts plus an assessment for tiers above Foundation. Recovery uses a 48-hour window and weights indirect sets at 40% of direct sets, with optional logged effort and time decay. Override values with the environment keys in [application.yml](backend/src/main/resources/application.yml).
+The demo uses Asia/Manila training days, Monday-start weeks, 150 XP per day, 50 workout XP, 100 XP per level and workout-duration flags below 60 seconds or above 14,400. The E, D, C, B, A and S training ranks use 0, 1, 5, 12, 25 and 50 eligible workouts respectively. Ranks D and above require a completed assessment. Recovery uses a 48-hour window and weights indirect sets at 40% of direct sets, with optional logged effort and time decay. Override values with the environment keys in [application.yml](backend/src/main/resources/application.yml).
 
 Weight-loss and muscle-gain goals follow recorded body weight, strength goals count workouts with a PR, and endurance goals count completed training minutes. The weekly challenge uses the member’s goal and experience at the time it is assigned.
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Bell, Check, ChevronRight, Medal, ShieldCheck, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, useAction, useData } from './api';
-import { Alert, Avatar, Badge, Button, dateLabel, Field, Heading, Load, Meter, titleCase } from './ui';
+import { Alert, Badge, Button, dateLabel, Field, Heading, Load, Meter, titleCase } from './ui';
 
 export function Quests() {
   const quests = useData('/quests');
@@ -12,8 +12,8 @@ export function Quests() {
       Log progress toward daily activities and earn XP.
     </Heading>
     <Load query={profile}>{data => <section className="glass panel rank-profile">
-      <div className="row wrap"><Medal size={26} /><h2>Training Tier</h2><Badge tier={data.rank.tier} /><strong>{data.rank.xp} XP · Level {data.rank.level}</strong></div>
-      <p className="muted">{data.rank.next_tier ? data.rank.next_tier + ' unlocks at ' + data.rank.next_workouts + ' eligible workouts after your assessment.' : 'All Training Tiers unlocked.'}</p>
+      <div className="row wrap"><Medal size={26} /><h2>Training Rank</h2><Badge tier={data.rank.tier} /><strong>{data.rank.xp} XP · Level {data.rank.level}</strong></div>
+      <p className="muted">{data.rank.next_tier ? `${data.rank.next_tier} Rank unlocks at ${data.rank.next_workouts} eligible workouts${data.rank.assessed ? '' : ' after your assessment'}.` : 'All training ranks unlocked.'}</p>
       <Link to="/profile">View Milestones <ChevronRight size={16} /></Link>
     </section>}</Load>
     <Load query={quests}>{list => [
@@ -49,29 +49,6 @@ function Quest({ quest, reload }) {
     </form>}
     <Alert error={action.error} />{feedback && <p role="status">{feedback}</p>}
   </article>;
-}
-
-export function Leaderboards() {
-  const [category, setCategory] = useState('OVERALL');
-  const query = useData('/leaderboards?category=' + category);
-  return <>
-    <Heading title={titleCase(category) + ' Top 10'} back="/quests">Rankings use eligible XP.</Heading>
-    <div className="segmented" aria-label="Leaderboard category">
-      {['OVERALL', 'TRAINING', 'STRENGTH', 'ENDURANCE'].map(value => <Button key={value} onClick={() => setCategory(value)} aria-pressed={value === category}>{titleCase(value)}</Button>)}
-    </div>
-    <Load query={query}>{list => list.length ? <>
-      <section className="podium" aria-label="Top three">
-        {list.slice(0, 3).map(member => <article key={member.id} className={'glass podium-place place-' + member.placement}>
-          <div className="placement"><Medal size={20} /> #{member.placement}</div>
-          <Avatar member={member} /><h2>{member.full_name}</h2><Badge tier={member.tier} /><p>{member.xp} XP</p>
-        </article>)}
-      </section>
-      {list.length > 3 && <ol className="panel clean leaderboard-list" start="4">
-        {list.slice(3).map(member => <li key={member.id}><span className="placement">#{member.placement}</span><strong>{member.full_name}</strong>
-          <Badge tier={member.tier} /><span className="score">{member.xp} XP</span></li>)}
-      </ol>}
-    </> : <p className="muted">No eligible XP has been awarded in this category.</p>}</Load>
-  </>;
 }
 
 export function Notifications() {
