@@ -132,17 +132,34 @@ class CheckInService {
     }
 
     Map<String, Object> calendar(long member, LocalDate from, LocalDate to) {
+        return calendar(member, from, to, false);
+    }
+
+    Map<String, Object> calendar(long member, LocalDate from, LocalDate to, boolean details) {
+        var workouts = db.list("""
+            select w.id,w.title,w.workout_day,w.elapsed_seconds,w.session_id,w.state,
+              (select count(*) from workout_sets s where s.workout_id=w.id) sets,
+              (select count(*) from personal_records p where p.workout_id=w.id) records
+            from workouts w where w.member_id=? and w.workout_day between ? and ? and (? or w.state='COMPLETED')
+            order by w.workout_day,w.id
+            """, member,from,to,details);
+        if (details && !workouts.isEmpty()) {
+            var slugsByWorkout = new HashMap<Long, List<String>>();
+            for (var exercise : db.list("""
+                select w.id,e.slug from workouts w join workout_exercises we on we.workout_id=w.id
+                join exercises e on e.id=we.exercise_id
+                where w.member_id=? and w.workout_day between ? and ? order by w.id,we.position
+                """, member,from,to)) {
+                slugsByWorkout.computeIfAbsent(number(exercise,"id"), ignored -> new ArrayList<>()).add((String) exercise.get("slug"));
+            }
+            workouts.forEach(workout -> workout.put("exercise_slugs", slugsByWorkout.getOrDefault(number(workout,"id"), List.of())));
+        }
         return data("sessions", db.list("""
             select s.id,s.title,s.context,s.minutes,s.state,s.scheduled_on,w.id workout_id
             from scheduled_sessions s left join workouts w on w.session_id=s.id
             where s.member_id=? and s.scheduled_on between ? and ? order by s.scheduled_on,s.id
             """, member,from,to),
-            "workouts",db.list("""
-                select w.id,w.title,w.workout_day,w.elapsed_seconds,w.session_id,
-                  (select count(*) from workout_sets s where s.workout_id=w.id) sets,
-                  (select count(*) from personal_records p where p.workout_id=w.id) records
-                from workouts w where w.member_id=? and w.state='COMPLETED' and w.workout_day between ? and ? order by w.workout_day,w.id
-                """, member,from,to),
+            "workouts", workouts,
             "measurements", measurements(member,from,to),
             "photos", db.list("""
                 select id,taken_on,angle,notes,media_type,byte_size from progress_photos
@@ -172,7 +189,7 @@ class CheckIns {
 
     @GetMapping("/calendar/day")
     Object day(@AuthenticationPrincipal SecurityConfig.Viewer v, @RequestParam LocalDate date) {
-        return checkIns.calendar(v.id(), date, date);
+        return checkIns.calendar(v.id(), date, date, true);
     }
 
     @GetMapping("/calendar/compare")

@@ -26,7 +26,7 @@ class WorkoutService {
         this.clock = clock;
     }
 
-    record Start(Long sessionId, @Size(max=100) String title) {}
+    record Start(Long sessionId, @Size(max=100) String title, LocalDate date) {}
     record ExerciseChange(@NotNull Long exerciseId, UUID replace) {}
     record SetInput(@NotNull UUID actionId, @NotNull UUID exercise, @Min(0) @Max(999) int reps,
                     @NotNull @DecimalMin("0") @DecimalMax("5000") BigDecimal weight,
@@ -41,24 +41,29 @@ class WorkoutService {
     @Transactional
     Map<String, Object> start(long member, Start input) {
         db.lock(member);
+        LocalDate day = plans.today();
+        LocalDate workoutDay = input.sessionId == null && input.date != null ? input.date : day;
+        if (workoutDay.isAfter(day)) throw ApiProblem.bad("Choose today or an earlier date to log a workout.");
         Map<String, Object> session = null;
         if (input.sessionId != null) {
             session = db.required("select * from scheduled_sessions where member_id=? and id=?", member, input.sessionId);
             var existing = db.first("select id from workouts where session_id=? and member_id=?", input.sessionId, member);
             if (existing != null) return get(member, number(existing, "id"));
             if (!session.get("state").equals("SCHEDULED")) throw ApiProblem.conflict("This session cannot be started.");
-            if (date(session,"scheduled_on").isAfter(plans.today())) throw ApiProblem.bad("Reschedule this session to today before starting.");
+            if (date(session,"scheduled_on").isAfter(day)) throw ApiProblem.bad("Reschedule this session to today before starting.");
         }
-        var active = db.first("select id from workouts where member_id=? and state='ACTIVE'", member);
+        var active = db.first("select id,workout_day from workouts where member_id=? and state='ACTIVE'", member);
         if (active != null) {
             if (input.sessionId != null) throw ApiProblem.conflict("Complete or discard the active workout before starting another session.");
+            if (input.date != null && !workoutDay.equals(date(active,"workout_day")))
+                throw ApiProblem.conflict("Complete or discard the active workout before logging one on a different date.");
             return get(member, number(active,"id"));
         }
         String title = session == null ? (input.title == null || input.title.isBlank() ? "Quick Workout" : input.title.trim())
             : session.get("title").toString();
         long id = db.insert("""
             insert into workouts(member_id,session_id,title,workout_day,state) values (?,?,?,?,'ACTIVE')
-            """, member, input.sessionId, title, plans.today());
+            """, member, input.sessionId, title, workoutDay);
         if (session != null) {
             for (var exercise : db.list("select position,exercise_id from session_exercises where session_id=? order by position", input.sessionId))
                 db.write("insert into workout_exercises values (?,?,?,?)", UUID.randomUUID(), id, exercise.get("exercise_id"), exercise.get("position"));
@@ -70,7 +75,7 @@ class WorkoutService {
     Map<String, Object> get(long member, long id) {
         var result = owned(member, id);
         var exercises = db.list("""
-            select we.id,we.exercise_id,e.name,e.metric,e.pattern from workout_exercises we
+            select we.id,we.exercise_id,e.slug,e.name,e.metric,e.pattern from workout_exercises we
             join exercises e on e.id=we.exercise_id where we.workout_id=? order by we.position
             """, id);
         for (var exercise : exercises) {
@@ -114,6 +119,16 @@ class WorkoutService {
                 """, UUID.randomUUID(), id, input.exerciseId, id);
         }
         if (row.get("state").equals("COMPLETED")) records(member);
+    }
+
+    @Transactional
+    void removeExercise(long member, long workout, UUID exercise) {
+        db.lock(member);
+        owned(member, workout);
+        db.required("select id from workout_exercises where workout_id=? and id=?", workout, exercise);
+        if (db.count("select count(*) from workout_sets where workout_exercise_id=?", exercise) != 0)
+            throw ApiProblem.conflict("Remove the exercise's sets before removing it.");
+        db.write("delete from workout_exercises where workout_id=? and id=?", workout, exercise);
     }
 
     @Transactional
@@ -223,13 +238,26 @@ class WorkoutService {
     Map<String, Object> today(long member) {
         LocalDate day = plans.today();
         LocalDate monday = monday(day);
-        var active = db.first("select id,title,session_id,started_at from workouts where member_id=? and state='ACTIVE'", member);
+        var active = db.first("select id,title,session_id,started_at,workout_day from workouts where member_id=? and state='ACTIVE'", member);
         if (active != null && active.get("session_id") != null) {
             active.putAll(db.required("select context,minutes from scheduled_sessions where id=?", active.get("session_id")));
         }
-        var next = plans.next(member);
+        if (active != null && day.equals(date(active,"workout_day"))) {
+            active.put("exercise_slugs", db.jdbc.queryForList("""
+                select e.slug from workout_exercises we join exercises e on e.id=we.exercise_id
+                where we.workout_id=? order by we.position
+                """, String.class, active.get("id")));
+        }
+        var next = plans.next(member, day);
+        boolean scheduledToday = next != null && day.equals(date(next,"scheduled_on"));
+        if (scheduledToday) {
+            next.put("exercise_slugs", db.jdbc.queryForList("""
+                select e.slug from session_exercises se join exercises e on e.id=se.exercise_id
+                where se.session_id=? order by se.position
+                """, String.class, next.get("id")));
+        }
         var quests = rewards.quests(member);
-        return data("date",day, "active",active, "next",next, "scheduled_today",next!=null && date(next,"scheduled_on").equals(day),
+        return data("date",day, "active",active, "next",next, "scheduled_today",scheduledToday,
             "weekly_count", db.count("select count(*) from workouts where member_id=? and state='COMPLETED' and workout_day between ? and ?",
                 member, monday, monday.plusDays(6)),
             "weekly_target", plans.target(member, monday),
@@ -248,6 +276,7 @@ class Workouts {
     @PostMapping("/workouts") Object start(@AuthenticationPrincipal SecurityConfig.Viewer v, @Valid @RequestBody WorkoutService.Start input) { return workouts.start(v.id(),input); }
     @GetMapping("/workouts/{id}") Object workout(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id) { return workouts.get(v.id(),id); }
     @PostMapping("/workouts/{id}/exercises") void exercise(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @Valid @RequestBody WorkoutService.ExerciseChange input) { workouts.exercise(v.id(),id,input); }
+    @DeleteMapping("/workouts/{id}/exercises/{exercise}") void removeExercise(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @PathVariable UUID exercise) { workouts.removeExercise(v.id(),id,exercise); }
     @PutMapping("/workouts/{id}/sets/{set}") Object set(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @PathVariable UUID set, @Valid @RequestBody WorkoutService.SetInput input) { return workouts.set(v.id(),id,set,input); }
     @DeleteMapping("/workouts/{id}/sets/{set}") void deleteSet(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @PathVariable UUID set, @RequestParam UUID actionId) { workouts.deleteSet(v.id(),id,set,actionId); }
     @PostMapping("/workouts/{id}/complete") Object finish(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @Valid @RequestBody WorkoutService.Finish input) { return workouts.finish(v.id(),id,input,false); }

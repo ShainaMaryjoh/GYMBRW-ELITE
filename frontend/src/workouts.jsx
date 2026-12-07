@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Dumbbell, Plus, Trophy } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, readLocal, useAction, useData, uuid } from './api';
 import { RECOVERY_STATUS } from './recovery-status';
 import { Alert, Button, clockText, dateLabel, Dialog, Field, Heading, Load, minutes, Status, titleCase } from './ui';
+import { WarmUpSuggestions } from './warm-up.jsx';
+
+const workoutBack = calendarDay => calendarDay ? '/calendar?day=' + encodeURIComponent(calendarDay) : '/today';
 
 function useQueue(member, id) {
   const key = 'gymbrw:queue:' + member + ':' + id;
@@ -63,6 +66,8 @@ function useQueue(member, id) {
 
 export function WorkoutRoute({ user, summary = false, edit = false }) {
   const { id } = useParams();
+  const { state } = useLocation();
+  const calendarDay = state?.calendarDay;
   const storage = 'gymbrw:workout:' + user.id + ':' + id;
   const query = useData('/workouts/' + id, { initial: readLocal(storage, null) });
   function update(next) {
@@ -72,11 +77,11 @@ export function WorkoutRoute({ user, summary = false, edit = false }) {
   useEffect(() => {
     if (query.data) localStorage.setItem(storage, JSON.stringify(query.data));
   }, [query.data, storage]);
-  return <Load query={query}>{data => summary || (!edit && data.state === 'COMPLETED') ? <WorkoutSummary data={data} /> :
-    <WorkoutEditor key={id + ':' + edit} user={user} data={data} update={update} reload={query.reload} edit={edit} />}</Load>;
+  return <Load query={query}>{data => summary || (!edit && data.state === 'COMPLETED') ? <WorkoutSummary data={data} calendarDay={calendarDay} /> :
+    <WorkoutEditor key={id + ':' + edit} user={user} data={data} update={update} reload={query.reload} edit={edit} calendarDay={calendarDay} />}</Load>;
 }
 
-function WorkoutEditor({ data, user, update, reload, edit }) {
+function WorkoutEditor({ data, user, update, reload, edit, calendarDay }) {
   const queue = useQueue(user.id, data.id);
   const navigate = useNavigate();
   const action = useAction();
@@ -127,12 +132,12 @@ function WorkoutEditor({ data, user, update, reload, edit }) {
         body: { date: form.get('date'), notes, ...(edit && { elapsedSeconds: Number(form.get('elapsedSeconds')) }) } });
       localStorage.removeItem(draftKey);
       update(saved);
-      navigate(workoutPath + '/summary');
+      navigate(workoutPath + '/summary', { state: { calendarDay } });
     });
   }
 
   return <>
-    <Heading title={data.title} back={edit ? workoutPath + '/summary' : '/today'} action={<Button primary onClick={() => setFinish(true)} disabled={queue.pending.length > 0 || queue.status === 'Syncing'}>
+    <Heading title={data.title} back={edit ? workoutPath + '/summary' : workoutBack(calendarDay)} action={<Button primary onClick={() => setFinish(true)} disabled={queue.pending.length > 0 || queue.status === 'Syncing'}>
       {edit ? 'Save Changes' : 'Complete Workout'}</Button>}>{edit ? 'Edit completed workout' : 'Active Workout'}</Heading>
     <div className="timer-bar tabular-nums glass row wrap">
       <div><Clock3 size={18} /> <span>Elapsed</span> <strong>{clockText(elapsed)}</strong></div>
@@ -144,12 +149,21 @@ function WorkoutEditor({ data, user, update, reload, edit }) {
     <Alert error={queue.status === 'Failed' && queue.error} />
     {queue.status === 'Failed' && <div className="row wrap"><Button onClick={queue.sync}>Retry</Button><Button onClick={() => setDiscard('queue')}>Discard Failed Change</Button></div>}
     <Alert error={action.error} />
+    <WarmUpSuggestions slugs={data.exercises.map(exercise => exercise.slug)} />
     <div className="stack">
       {data.exercises.map(exercise => {
         const sets = localSets(exercise);
+        const canChangeExercise = !sets.length && !queue.pending.length && !action.busy;
         return <article className="panel exercise-log tabular-nums" key={exercise.id}>
           <div className="row spread wrap"><h2><Dumbbell size={19} /> {exercise.name}</h2>
-            <Button onClick={() => setPicker(exercise)} disabled={sets.length > 0 || queue.pending.length > 0}>Substitute</Button></div>
+            <div className="row wrap">
+              <Button onClick={() => setPicker(exercise)} disabled={!canChangeExercise}>Substitute</Button>
+              <Button aria-label={'Remove ' + exercise.name} disabled={!canChangeExercise} onClick={() => action.run(async () => {
+                await api(workoutPath + '/exercises/' + exercise.id, { method: 'DELETE' });
+                reload();
+              })}>Remove Exercise</Button>
+            </div>
+          </div>
           {exercise.previous ? <p className="muted small">Previous · {exercise.metric === 'TIMED' ? exercise.previous.duration_seconds + ' sec' : exercise.previous.weight_kg + ' kg × ' + exercise.previous.reps + ' reps'} · {dateLabel(exercise.previous.workout_day)}</p> :
             <p className="muted small">No previous working sets.</p>}
           <ul className="clean divider">{sets.map((set, index) => <li key={set.id} className="row spread wrap">
@@ -186,7 +200,7 @@ function WorkoutEditor({ data, user, update, reload, edit }) {
         if (discard === 'queue') { queue.discard(); setDiscard(false); reload(); return; }
         await api(workoutPath, { method: 'DELETE' });
         for (const key of ['workout', 'queue', 'notes', 'rest']) localStorage.removeItem('gymbrw:' + key + ':' + user.id + ':' + data.id);
-        navigate('/today');
+        navigate(workoutBack(calendarDay));
       })}>Confirm {discard === 'queue' ? 'Discard' : 'Delete'}</Button></Dialog>}
   </>;
 }
@@ -265,17 +279,19 @@ function PlateCalculator({ onClose }) {
   </Dialog>;
 }
 
-function WorkoutSummary({ data }) {
+function WorkoutSummary({ data, calendarDay }) {
   const count = data.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0);
   return <>
-    <Heading title={data.title} back="/today" action={<Link className="button" to={'/workouts/' + data.id + '/edit'}>Edit Workout</Link>}>Workout Summary · {dateLabel(data.workout_day)}</Heading>
+    <Heading title={data.title} back={workoutBack(calendarDay)} action={<Link className="button" state={{ calendarDay }} to={'/workouts/' + data.id + '/edit'}>Edit Workout</Link>}>Workout Summary · {dateLabel(data.workout_day)}</Heading>
     <section className="panel glass summary-hero"><div><Dumbbell /><strong>{count}</strong><span>Sets</span></div>
       <div><Clock3 /><strong>{minutes(data.elapsed_seconds)}</strong><span>Minutes</span></div>
       <div><Trophy /><strong>{data.records?.length || 0}</strong><span>Personal records</span></div></section>
     <div className="split">
       <section className="panel"><h2>Logged Exercises</h2><ul className="clean divider tabular-nums">{data.exercises.filter(e => e.sets.length).map(e => <li key={e.id}><strong>{e.name}</strong>
         <p className="muted">{e.sets.map(s => e.metric === 'TIMED' ? s.duration_seconds + ' sec' : s.weight_kg + ' kg × ' + s.reps).join(' · ')}</p></li>)}</ul>
-        {data.notes && <p>{data.notes}</p>}</section>
+        {data.notes && <p>{data.notes}</p>}
+        <WarmUpSuggestions slugs={data.exercises.map(exercise => exercise.slug)} />
+      </section>
       <div className="stack"><section className="panel"><h2>Improvements & PRs</h2>
         {data.records?.length ? <ul className="clean divider tabular-nums">{data.records.map((pr, i) => <li key={i}><strong>{pr.name}</strong><div>{pr.metric === 'DURATION' ? pr.duration_seconds + ' sec' : pr.weight_kg + ' kg × ' + pr.reps}</div></li>)}</ul> : <p className="muted">No new personal records.</p>}
         {data.award && <p>XP · {data.award.state === 'AWARDED' ? '+' + data.award.amount + ' XP' : data.award.state === 'CAPPED' ? 'Daily cap reached' : data.award.state === 'PENDING' ? 'Pending review' : 'Rejected'}</p>}</section>

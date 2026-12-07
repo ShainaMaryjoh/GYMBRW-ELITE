@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Clock3, Dumbbell, Plus, Target } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, useAction, useData } from './api';
 import { Alert, Avatar, Badge, Button, dateLabel, dateShift, Dialog, Field, Heading, Load, Meter, titleCase } from './ui';
 import { Recovery } from './recovery';
+import { warmUpDrills } from './warm-up.js';
+import { TodayWarmUp, WarmUpTimer } from './warm-up.jsx';
 
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const goals = { WEIGHT_LOSS: 'Weight loss', MUSCLE_GAIN: 'Muscle gain', STRENGTH: 'Strength improvement', ENDURANCE: 'Endurance' };
@@ -15,19 +17,47 @@ export function Today({ user }) {
   const query = useData('/today');
   const recovery = useData('/recovery?days=7');
   const [muscle, setMuscle] = useState('chest');
+  const [warmUp, setWarmUp] = useState(null);
   const action = useAction();
   const navigate = useNavigate();
+  const refresh = query.reload;
 
-  function start(sessionId) {
-    action.run(async () => {
-      const workout = await api('/workouts', { method: 'POST', body: { sessionId } });
-      navigate('/workouts/' + workout.id + (workout.state === 'COMPLETED' ? '/summary' : ''));
-    });
+  useEffect(() => {
+    function onVisible() { if (!document.hidden) refresh(); }
+    function onWorkoutChange(event) {
+      if (event.key?.startsWith('gymbrw:workout:' + user.id + ':')) onVisible();
+    }
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('storage', onWorkoutChange);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('storage', onWorkoutChange);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refresh, user.id]);
+
+  async function start(sessionId) {
+    const workout = await api('/workouts', { method: 'POST', body: { sessionId } });
+    navigate('/workouts/' + workout.id + (workout.state === 'COMPLETED' ? '/summary' : ''));
   }
 
   return <Load query={query}>{today => {
     const featured = today.active || (today.scheduled_today ? today.next : null);
+    const plannedKey = 'session:' + today.next?.id;
+    const featuredKey = today.active && today.active.session_id == null ? 'workout:' + today.active.id :
+      'session:' + (today.active?.session_id ?? today.next?.id);
+    const featuredDrills = warmUpDrills(featured?.exercise_slugs);
+    const plannedDrills = warmUpDrills(today.scheduled_today ? today.next.exercise_slugs : undefined);
     const value = today.quest;
+
+    function returnToWorkout() {
+      const active = warmUp.key === featuredKey ? today.active : null;
+      const workoutId = active?.id ?? warmUp.workoutId;
+      if (workoutId != null) return navigate('/workouts/' + workoutId);
+      return start(warmUp.sessionId);
+    }
+
     return <>
       <Heading title={'Welcome back, ' + user.full_name.split(/\s+/)[0]}>{dateLabel(today.date, { weekday: 'long', month: 'long', day: 'numeric' })}</Heading>
       <div className="today-layout">
@@ -41,11 +71,15 @@ export function Today({ user }) {
                   <>Schedule a routine or start a quick workout.</>}</p>
               <Alert error={action.error} />
               {today.active ? <Link className="button primary" to={'/workouts/' + today.active.id}>Resume Workout <ArrowRight size={18} /></Link> :
-                featured ? <Button primary busy={action.busy} onClick={() => start(featured.id)}>Start Workout <ArrowRight size={18} /></Button> :
+                featured ? <Button primary busy={action.busy} onClick={() => action.run(() => start(featured.id))}>Start Workout <ArrowRight size={18} /></Button> :
                   today.next ? <Link className="button primary" to="/plan">View Plan <ArrowRight size={18} /></Link> :
-                    <Button primary busy={action.busy} onClick={() => start(null)}>Start Workout <ArrowRight size={18} /></Button>}
+                    <Button primary busy={action.busy} onClick={() => action.run(() => start(null))}>Start Workout <ArrowRight size={18} /></Button>}
             </div>
           </section>
+          <TodayWarmUp drills={featuredDrills} onStart={() => setWarmUp({
+            key: featuredKey, first: featuredDrills[0], title: featured.title,
+            workoutId: today.active?.id, sessionId: today.active ? today.active.session_id : featured.id,
+          })} />
           <section className="panel glass">
             <div className="row spread wrap"><h2>Muscle Recovery</h2><Link to={'/exercises?muscle=' + encodeURIComponent(muscle)} className="small">View Full Recovery <ArrowRight size={15} /></Link></div>
             <p className="muted small">Estimated from your logged workouts</p>
@@ -58,10 +92,14 @@ export function Today({ user }) {
             <Meter value={today.weekly_count} max={today.weekly_target} /><Link className="small" to="/progress">View Progress <ArrowRight size={15} /></Link></section>
           <section className="panel"><h2><CalendarDays size={19} /> Next Scheduled</h2>{today.next ? <><h3>{today.next.title}</h3><p className="muted">{dateLabel(today.next.scheduled_on)} · {titleCase(today.next.context)} · {today.next.minutes} min</p>
             <Link className="small" to={pathDate(today.next.scheduled_on)}>View Calendar <ArrowRight size={15} /></Link></> : <p className="muted">No upcoming sessions.</p>}</section>
+          {today.active && featuredKey !== plannedKey && <TodayWarmUp drills={plannedDrills}
+            onStart={() => setWarmUp({ key: plannedKey, first: plannedDrills[0], title: today.next.title, sessionId: today.next.id })} />}
           <section className="panel quest-panel"><h2>Daily Quest</h2><h3>{value.name}</h3><p>{value.progress} of {value.target} {value.unit} · {value.reward} XP</p>
             <Meter value={value.progress} max={value.target} /><Link className="small" to="/quests">View Quests <ArrowRight size={15} /></Link></section>
         </aside>
       </div>
+      {warmUp && <WarmUpTimer first={warmUp.first} workoutName={warmUp.title} refresh={refresh} onClose={() => setWarmUp(null)} onReturn={returnToWorkout}
+        drills={warmUp.key === featuredKey ? featuredDrills : warmUp.key === plannedKey ? plannedDrills : []} />}
     </>;
   }}</Load>;
 }
@@ -148,10 +186,13 @@ export function Plan() {
   const today = useData('/today');
   const action = useAction();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [editor, setEditor] = useState(null);
   const [scheduling, setScheduling] = useState(null);
+  const [sessionEditor, setSessionEditor] = useState(null);
   const [routine, setRoutine] = useState(null);
   const day = today.data?.date;
+  const requestedDay = scheduling?.scheduled_on ?? state?.calendarDay;
   const monday = day && dateShift(day, -((new Date(day + 'T12:00Z').getUTCDay() + 6) % 7));
   const week = monday ? Array.from({ length: 7 }, (_, i) => dateShift(monday, i)) : [];
 
@@ -191,7 +232,7 @@ export function Plan() {
           <Load query={sessions}>{list => list.length ? <ul className="clean divider">{list.map(s => <li key={s.id} className="row spread wrap">
             <div><strong>{s.title}</strong><div className="muted small">{dateLabel(s.scheduled_on)} · {titleCase(s.context)} · {s.minutes} min · {s.state === 'SCHEDULED' && s.scheduled_on < day ? 'Missed' : titleCase(s.state)}</div></div>
             {s.workout_id ? <Link className="small" to={'/workouts/' + s.workout_id + (s.state === 'COMPLETED' ? '/summary' : '')}>Open</Link> :
-              <Button onClick={() => setScheduling(s)}>Reschedule</Button>}
+              <div className="row wrap"><Button onClick={() => setSessionEditor(s)}>Edit Exercises</Button><Button onClick={() => setScheduling(s)}>Reschedule</Button></div>}
           </li>)}</ul> : <p className="muted">Save a routine and schedule your first session.</p>}</Load>
         </section>
         <section className="panel"><h2>Suggested Plan</h2>
@@ -213,9 +254,10 @@ export function Plan() {
         setEditor(null); routines.reload(); if (!editor.id) setScheduling({ id: saved.id, name: body.name });
       }} />}</Load>
     </Dialog>}
+    {sessionEditor && <SessionExerciseDialog session={sessionEditor} exercises={exercises} onClose={() => setSessionEditor(null)} />}
     {scheduling && <Dialog title={scheduling.scheduled_on ? 'Reschedule Session' : 'Schedule Routine'} onClose={() => setScheduling(null)}>
       <form className="stack" onSubmit={submitSchedule}><Alert error={action.error} />
-        <Field label="Training date" type="date" name="date" min={day} defaultValue={scheduling.scheduled_on >= day ? scheduling.scheduled_on : day} required />
+        <Field label="Training date" type="date" name="date" min={day} defaultValue={requestedDay >= day ? requestedDay : day} required />
         <Button primary busy={action.busy}>Save Session</Button>
       </form>
     </Dialog>}
@@ -226,9 +268,6 @@ export function Plan() {
 function RoutineEditor({ editor, list, onSave }) {
   const [order, setOrder] = useState(editor.exercises.map(item => item.id));
   const action = useAction();
-  const change = (i, offset) => setOrder(values => {
-    const next = [...values]; [next[i], next[i + offset]] = [next[i + offset], next[i]]; return next;
-  });
   return <form className="stack" onSubmit={event => {
     event.preventDefault();
     const fields = getForm(event);
@@ -240,12 +279,48 @@ function RoutineEditor({ editor, list, onSave }) {
       <Field label="Location"><select name="context" defaultValue={editor.context}><option value="HOME">Home</option><option value="GYM">Gym</option></select></Field>
       <Field label="Duration"><select name="minutes" defaultValue={editor.minutes}>{durations.map(d => <option key={d} value={d}>{d} minutes</option>)}</select></Field>
     </div>
+    <ExerciseOrder order={order} setOrder={setOrder} list={list} />
+    <Button primary busy={action.busy} disabled={!order.length || order.length > 20}>Save Routine</Button>
+  </form>;
+}
+
+function SessionExerciseDialog({ session, exercises, onClose }) {
+  const query = useData('/sessions/' + session.id + '/exercises');
+  return <Dialog title={'Edit Exercises · ' + session.title} onClose={onClose}>
+    <Load query={query}>{selected => <Load query={exercises}>{list => <SessionExerciseEditor
+      sessionId={session.id} selected={selected} list={list} onSave={onClose} />}</Load>}</Load>
+  </Dialog>;
+}
+
+function SessionExerciseEditor({ sessionId, selected, list, onSave }) {
+  const [order, setOrder] = useState(selected.map(item => item.id));
+  const action = useAction();
+  return <form className="stack" onSubmit={event => {
+    event.preventDefault();
+    action.run(async () => {
+      await api('/sessions/' + sessionId + '/exercises', { method: 'PUT', body: { exercises: order } });
+      onSave();
+    });
+  }}>
+    <Alert error={action.error} />
+    <ExerciseOrder order={order} setOrder={setOrder} list={list} />
+    <Button primary busy={action.busy} disabled={!order.length || order.length > 20}>Save Exercises</Button>
+  </form>;
+}
+
+function ExerciseOrder({ order, setOrder, list }) {
+  function change(index, offset) {
+    const next = [...order];
+    [next[index], next[index + offset]] = [next[index + offset], next[index]];
+    setOrder(next);
+  }
+
+  return <>
     <ol className="clean divider">{order.map((id, index) => <li className="row spread wrap" key={index}><span>{index + 1}. {list.find(item => item.id === id)?.name}</span><div className="row">
       <Button type="button" aria-label="Move up" disabled={index === 0} onClick={() => change(index, -1)}>↑</Button>
       <Button type="button" aria-label="Move down" disabled={index === order.length - 1} onClick={() => change(index, 1)}>↓</Button>
       <Button type="button" onClick={() => setOrder(order.filter((_, i) => index !== i))}>Remove</Button></div></li>)}</ol>
     <Field label="Add exercise"><select value="" onChange={event => setOrder([...order, Number(event.target.value)])}><option value="" disabled>Select exercise</option>
       {list.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
-    <Button primary busy={action.busy} disabled={!order.length || order.length > 20}>Save Routine</Button>
-  </form>;
+  </>;
 }

@@ -39,6 +39,7 @@ class PlanningService {
     record Routine(@NotBlank @Size(max=100) String name, @NotNull @Pattern(regexp="HOME|GYM") String context,
                    int minutes, @NotEmpty @Size(max=20) List<@NotNull Long> exercises) {}
     record Schedule(@NotNull Long routineId, @NotNull LocalDate date) {}
+    record SessionExercises(@NotEmpty @Size(max=20) List<@NotNull Long> exercises) {}
     record DateInput(@NotNull LocalDate date) {}
 
     LocalDate today() { return LocalDate.now(clock); }
@@ -208,11 +209,34 @@ class PlanningService {
             """, member);
     }
 
+    List<Map<String, Object>> sessionExercises(long member, long session) {
+        db.required("select id from scheduled_sessions where member_id=? and id=?", member, session);
+        return db.list("""
+            select e.id,e.name from session_exercises se join exercises e on e.id=se.exercise_id
+            where se.session_id=? order by se.position
+            """, session);
+    }
+
+    @Transactional
+    void saveSessionExercises(long member, long session, List<Long> exercises) {
+        db.lock(member);
+        var row = db.required("select state from scheduled_sessions where member_id=? and id=?", member, session);
+        if (!row.get("state").equals("SCHEDULED")) throw ApiProblem.conflict("Edit the exercises in the workout after a session starts.");
+        for (long exercise : exercises) db.required("select id from exercises where id=?", exercise);
+        db.write("delete from session_exercises where session_id=?", session);
+        for (int i = 0; i < exercises.size(); i++)
+            db.write("insert into session_exercises values (?,?,?)", session, i, exercises.get(i));
+    }
+
     Map<String, Object> next(long member) {
+        return next(member, today());
+    }
+
+    Map<String, Object> next(long member, LocalDate day) {
         return db.first("""
             select id,title,scheduled_on,minutes,context from scheduled_sessions
             where member_id=? and state='SCHEDULED' and scheduled_on>=? order by scheduled_on,id limit 1
-            """, member, today());
+            """, member, day);
     }
 
     private void duration(int minutes) {
@@ -237,4 +261,9 @@ class Planning {
     @GetMapping("/sessions") Object sessions(@AuthenticationPrincipal SecurityConfig.Viewer v) { return plans.sessions(v.id()); }
     @PostMapping("/sessions") Object schedule(@AuthenticationPrincipal SecurityConfig.Viewer v, @Valid @RequestBody PlanningService.Schedule input) { return data("id", plans.schedule(v.id(), input)); }
     @PatchMapping("/sessions/{id}") void reschedule(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id, @Valid @RequestBody PlanningService.DateInput input) { plans.reschedule(v.id(), id, input.date()); }
+    @GetMapping("/sessions/{id}/exercises") Object sessionExercises(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id) { return plans.sessionExercises(v.id(), id); }
+    @PutMapping("/sessions/{id}/exercises") void editSessionExercises(@AuthenticationPrincipal SecurityConfig.Viewer v, @PathVariable long id,
+                                                                   @Valid @RequestBody PlanningService.SessionExercises input) {
+        plans.saveSessionExercises(v.id(), id, input.exercises());
+    }
 }

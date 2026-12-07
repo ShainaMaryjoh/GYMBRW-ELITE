@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Dumbbell, Plus, Trophy } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, useAction, useData } from './api';
 import { Alert, Button, dateLabel, dateShift, Dialog, Field, Heading, Load, minutes, titleCase } from './ui';
+import { WarmUpSuggestions } from './warm-up.jsx';
 
 export const measurements = [
   ['weight_kg', 'weight', 'Weight', 'kg'], ['waist_cm', 'waist', 'Waist', 'cm'],
@@ -44,7 +45,8 @@ export function Calendar() {
   }
   function refresh() { query.reload(); details.reload(); }
 
-  const content = selected && <DayDetails date={selected} query={details} onPhoto={setPhoto} onMeasure={() => setMeasure(true)} onRemove={setRemove} />;
+  const content = selected && <DayDetails key={selected} date={selected} today={today.data?.date} query={details}
+    onPhoto={setPhoto} onMeasure={() => setMeasure(true)} onRemove={setRemove} />;
   return <>
     <Heading title="Training Calendar" action={<Button onClick={() => { setSheet(false); setCompare(true); }}>Compare Check-ins</Button>}>Scheduled sessions, completed training and private check-ins.</Heading>
     <div className="split calendar-layout">
@@ -99,16 +101,35 @@ function MonthGrid({ month, data, today, selected, onSelect }) {
   </div>;
 }
 
-function DayDetails({ date, query, onPhoto, onMeasure, onRemove }) {
+function DayDetails({ date, today, query, onPhoto, onMeasure, onRemove }) {
+  const navigate = useNavigate();
+  const action = useAction();
+  const calendarState = { calendarDay: date };
+  function logWorkout() {
+    action.run(async () => {
+      const workout = await api('/workouts', { method: 'POST', body: { date } });
+      navigate('/workouts/' + workout.id, { state: calendarState });
+    });
+  }
+
   return <>
     <h2>{dateLabel(date, { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
     <Load query={query}>{data => <>
-      {!data.sessions.length && !data.workouts.length && <p className="muted">No workouts for this date.</p>}
+      {!data.sessions.length && !data.workouts.length && <>
+        <p className="muted">No workouts for this date.</p>
+        <Alert error={action.error} />
+        {today && (date <= today ? <Button onClick={logWorkout} busy={action.busy}>Log a Workout</Button> :
+          <Link className="button" to="/plan" state={calendarState}>Plan a Workout</Link>)}
+      </>}
       <ul className="clean divider">
-        {data.sessions.filter(row => row.state !== 'COMPLETED').map(row => <li key={'s' + row.id}><strong>{row.title}</strong><div className="muted small">{titleCase(row.state)} · {titleCase(row.context)} · {row.minutes} min</div>
-          <Link className="small" to={row.workout_id ? '/workouts/' + row.workout_id : '/plan'}>{row.workout_id ? 'Resume Workout' : 'View Plan'}</Link></li>)}
-        {data.workouts.map(row => <li key={'w' + row.id}><Link to={'/workouts/' + row.id + '/summary'}>{row.title}</Link>
-          <div className="muted small">{row.sets} sets · {minutes(row.elapsed_seconds)} min{row.records > 0 && ' · ' + row.records + ' PRs'}</div></li>)}
+        {data.sessions.filter(row => row.state !== 'COMPLETED' && !data.workouts.some(workout => workout.id === row.workout_id))
+          .map(row => <li key={'s' + row.id}><strong>{row.title}</strong><div className="muted small">{titleCase(row.state)} · {titleCase(row.context)} · {row.minutes} min</div>
+            <Link className="small" state={calendarState} to={row.workout_id ? '/workouts/' + row.workout_id : '/plan'}>{row.workout_id ? 'Resume Workout' : 'View Plan'}</Link></li>)}
+        {data.workouts.map(row => <li key={'w' + row.id}>
+          <Link state={calendarState} to={'/workouts/' + row.id + (row.state === 'ACTIVE' ? '' : '/summary')}>{row.title}</Link>
+          <div className="muted small">{row.sets} sets · {row.state === 'ACTIVE' ? 'In progress' : minutes(row.elapsed_seconds) + ' min'}{row.records > 0 && ' · ' + row.records + ' PRs'}</div>
+          <WarmUpSuggestions slugs={row.exercise_slugs} />
+        </li>)}
       </ul>
       <div className="row spread wrap"><h3>Measurements</h3><Button onClick={onMeasure}><Plus size={15} /> Add</Button></div>
       <MeasurementValues row={data.measurements[0]} />

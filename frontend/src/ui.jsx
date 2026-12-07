@@ -56,16 +56,16 @@ export function Button({ primary, busy, children, className = '', ...props }) {
   return <button {...props} disabled={busy || props.disabled} className={(primary ? 'primary ' : '') + className}>{busy ? 'Working…' : children}</button>;
 }
 
-export function Dialog({ title, onClose, children, sheet = false }) {
+export function Dialog({ title, onClose, children, sheet = false, className = '', header }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog ref={dialog} aria-label={title} className={sheet ? 'sheet glass' : ''} onCancel={e => { e.preventDefault(); onClose(); }}
+  return <dialog ref={dialog} aria-label={title} className={sheet ? 'sheet glass ' + className : className} onCancel={e => { e.preventDefault(); onClose(); }}
     onClick={event => { if (event.target === dialog.current) onClose(); }}>
-    <div className="dialog-inner"><header className="row spread"><h2>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X /></button></header>{children}</div>
+    <div className="dialog-inner">{header ?? <header className="row spread"><h2>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X /></button></header>}{children}</div>
   </dialog>;
 }
 

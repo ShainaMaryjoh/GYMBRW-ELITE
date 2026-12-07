@@ -1,0 +1,100 @@
+.warm-up-preview {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface), var(--accent) 10%), var(--surface) 58%);
+}
+.warm-up-preview h2 { margin: 0; }
+.warm-up-estimate { gap: .35rem; }
+.warm-up-estimate svg { color: var(--mist); }
+.warm-up-preview > button { border-radius: 99px; }
+.warm-up-list { margin: .6rem 0 .85rem; padding-inline-start: 1.4rem; }
+.warm-up-list li { padding-inline-start: .15rem; }
+.warm-up-list li + li { margin-top: .15rem; }
+.warm-up-list li::marker { color: var(--mist); font-variant-numeric: tabular-nums; }
+.warm-up-suggestions {
+  margin-top: .65rem; padding: .5rem .75rem; border-inline-start: 2px solid var(--accent); border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.warm-up-suggestions .warm-up-list { margin-bottom: 0; }
+
+dialog.warm-up-dialog {
+  --warm-up-subtle: #d4d4d8;
+  --warm-up-track: #ffffff1a;
+  width: min(calc(100% - 2rem), 36rem);
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid #ffffff33;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #ffffff16, #ffffff07 55%, #ffffff11), color-mix(in srgb, var(--surface), transparent 18%);
+  backdrop-filter: blur(24px) saturate(155%);
+  box-shadow: inset 0 1px #ffffff47, 0 24px 60px #000c;
+}
+dialog.warm-up-dialog::backdrop {
+  background: radial-gradient(ellipse at center, #6248ff24 0, transparent 37%),
+    linear-gradient(to right, #ffffff07 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(to bottom, #ffffff07 1px, transparent 1px) 0 0 / 32px 32px, #000e;
+}
+:root[data-theme='light'] dialog.warm-up-dialog {
+  --warm-up-subtle: var(--muted);
+  --warm-up-track: #191a2326;
+  border-color: var(--border);
+}
+.warm-up-dialog .dialog-inner { display: flex; flex-direction: column; gap: 1.5rem; padding: 1.75rem 2rem 2rem; }
+.warm-up-dialog .warm-up-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; margin: 0; }
+.warm-up-header button, .warm-up-controls button, .warm-up-end-actions .button, .warm-up-end-actions button { border-radius: 99px; }
+.warm-up-header button, .warm-up-controls button, .warm-up-end-actions button:not(.primary) { background: var(--surface); }
+.warm-up-header button:hover, .warm-up-controls button:hover, .warm-up-end-actions button:not(.primary):hover { border-color: var(--accent); }
+.warm-up-header .warm-up-back { gap: .4rem; font-size: .8rem; white-space: nowrap; }
+.warm-up-header .warm-up-close { width: 44px; padding: 0; }
+.warm-up-brand { min-width: 0; display: flex; gap: .4rem; align-items: center; justify-content: center; }
+.warm-up-brand img { width: 24px; height: 24px; flex: none; object-fit: contain; }
+:root[data-theme='light'] .warm-up-brand img { filter: invert(1); }
+.warm-up-brand-text {
+  display: flex; min-width: 0; gap: 0 .3rem; align-items: center; white-space: nowrap;
+  color: var(--warm-up-subtle); font-size: .72rem; letter-spacing: .055em; text-transform: uppercase;
+}
+.warm-up-workout-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.warm-up-brand-tag { flex: none; }
+.warm-up-brand-tag::before { content: '· '; }
+
+.warm-up-timer, .warm-up-completion { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 1.35rem; text-align: center; }
+.warm-up-drill h2, .warm-up-completion h2 { margin: .35rem 0 0; font-size: clamp(1.6rem, 4.4vw, 2.25rem); line-height: 1.16; text-wrap: balance; overflow-wrap: anywhere; }
+.warm-up-dialog .warm-up-step { color: var(--mist); font-weight: var(--weight-medium); font-size: .85rem; letter-spacing: .075em; }
+.warm-up-timer p, .warm-up-completion p { margin: 0; }
+.warm-up-timer [role='status'] { max-width: 27rem; color: var(--warm-up-subtle); text-wrap: pretty; }
+.warm-up-ring { display: grid; place-items: center; width: min(100%, 16rem); aspect-ratio: 1; }
+.warm-up-ring > * { grid-area: 1 / 1; }
+.warm-up-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.warm-up-ring circle { fill: none; stroke-width: 4; }
+.warm-up-ring-track { stroke: var(--warm-up-track); }
+.warm-up-ring-progress { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 220ms linear; }
+.warm-up-ring output { font-size: 4rem; font-weight: var(--weight-bold); line-height: 1; letter-spacing: -.045em; }
+.warm-up-timer .warm-up-session-progress { width: min(100%, 24rem); height: .25rem; margin: 0; }
+.warm-up-session-progress::-webkit-progress-bar { background: var(--warm-up-track); }
+.warm-up-controls, .warm-up-end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.warm-up-controls > button { padding-inline: 1.25rem; }
+.warm-up-completion { padding-block: 1.5rem; }
+.warm-up-completion .warm-up-step { text-transform: uppercase; }
+.warm-up-check {
+  display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--focus); border: 1px solid var(--accent);
+}
+[data-transparency='reduced'] dialog.warm-up-dialog { background: var(--surface); backdrop-filter: none; }
+
+@media (max-width: 760px) {
+  dialog.warm-up-dialog {
+    position: fixed; inset: 0; width: min(100%, 28rem); max-width: none; height: 100dvh; max-height: none;
+    margin: 0 auto; border: 0; border-radius: 0; box-shadow: none;
+    background: radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 45%), var(--bg);
+  }
+  .warm-up-dialog .dialog-inner {
+    min-height: 100%; padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(2.5rem, env(safe-area-inset-bottom));
+  }
+  .warm-up-header .warm-up-back { width: 44px; padding: 0; }
+  .warm-up-back span { display: none; }
+  .warm-up-brand-text { flex-wrap: wrap; justify-content: center; line-height: 1.25; }
+  .warm-up-brand-tag::before { content: none; }
+  .warm-up-drill h2, .warm-up-completion h2 { font-size: clamp(1.6rem, 7.2vw, 1.75rem); }
+  .warm-up-ring { width: min(100%, 60vw, 15rem); }
+  .warm-up-ring output { font-size: clamp(2.75rem, 14.4vw, 3.5rem); }
+  .warm-up-timer .warm-up-session-progress { width: min(100%, 20rem); }
+  .warm-up-end-actions { width: 100%; flex-direction: column; }
+  .warm-up-end-actions button { width: 100%; }
+}
