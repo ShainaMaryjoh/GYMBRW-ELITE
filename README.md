@@ -112,6 +112,7 @@ java --class-path $driver scripts/DbRead.java docs/demo-queries.sql
 | `exercises`, `equipment`, `muscles` | `exercise_equipment` and `exercise_muscles` map exercises to machines and muscle roles. |
 | `routines`, `scheduled_sessions`, `workouts` | A routine has ordered exercises and each session snapshots its routine. A workout can reference one owned session or be independent. `workouts.session_id` is unique and a partial unique index limits each member to one active workout. |
 | `workout_exercises`, `workout_sets`, `workout_sync_actions`, `personal_records` | Sets belong to a workout exercise through a composite foreign key. Set UUIDs and the `(workout_id, action_id)` primary key make repeated syncs safe. PRs reference their source sets and are rebuilt after edits or deletions. |
+| `gym_attendance`, `facial_recognition_records` | A member can log one gym visit per training day. A visit may have one face match result reported by the member's browser. The server does not store a face template or photo. |
 | `measurements`, `progress_photos` | Measurements are unique by member and date. Photo metadata has a UUID and owner. Image bytes are stored under the private backend directory and served after an ownership check. |
 | `member_quests`, `xp_awards`, `activity_reviews`, `tier_milestones`, `notifications` | A quest is unique by member, day and code. An XP event references exactly one workout or quest, with uniqueness on each source. A review references one flagged workout and the deciding reviewer. Milestones and notifications use member-scoped uniqueness keys. |
 
@@ -121,6 +122,20 @@ java --class-path $driver scripts/DbRead.java docs/demo-queries.sql
 2. Open **Exercises → Scan Equipment QR**. Scan the sticker or enter `DACS-001`. Open one result, add it to a routine and show its mapping in the equipment query.
 3. Log a waist measurement in **Progress**, or add a private photo in **Calendar**. Run the relevant query to show the new row. Use **Quests** to save progress and show the one XP award for the completed quest.
 4. A workout outside the configured duration limits shows **Pending review**. Sign in as the reviewer, open **More pages → Activity Reviewer**, then approve or reject it. Check the Training leaderboard and the XP row.
+
+## Gym attendance and optional face matching
+
+Open **More pages → Gym Attendance** while signed in. **Check in manually** records one self-reported visit per training day using the server's configured training timezone. The page lists the latest 30 visits. No workout or attendance record is required to enroll in optional face matching.
+
+To use the camera on a personal device, open **Set up face matching**, review the consent notice, then capture your face. After setup, **Check in with camera** compares a fresh capture to that enrollment and records a visit only when the local comparison reports a match. Use localhost or trusted HTTPS for browser camera access. Manual check-in works without the camera.
+
+The browser loads the matching model from the app and processes frames locally. No face image, template, or score is sent to Spring Boot. The template is stored in this browser's site data for the signed-in account, not encrypted by the app. Use **Camera and privacy → Remove face from this browser** to delete it, or clear the site's browser data. Use **Remove saved match results** to delete all match metadata on your account while keeping the visits. Removing a template on one browser does not remove templates on other browsers.
+
+A browser-reported match is not liveness or identity verification, proof of presence, or access control. Do not use it for admission, authentication, rewards, or other trust decisions. The feature does not match faces against other members.
+
+The optional camera demo uses the pinned `@vladmandic/face-api` browser bundle. Its upstream repository is archived; reassess the dependency before deploying or relying on this feature. See [third-party licenses](frontend/public/licenses/).
+
+Run the browser storage and comparison tests with `node --test frontend/test/attendance-device.test.js`. To run the attendance API integration tests, point `DB_URL` at a disposable PostgreSQL database, set the corresponding database credentials, and run `mvn.cmd -f backend/pom.xml "-Dtest=AttendanceIT" test`.
 
 ## Rules and verification
 

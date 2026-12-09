@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Ellipsis, Settings as Gear, ShieldCheck, Target, Trophy, UserRound } from 'lucide-react';
+import { Bell, Ellipsis, Settings as Gear, MapPin, ShieldCheck, Target, Trophy, UserRound } from 'lucide-react';
 import './styles.css';
 import { api, clearToken, readLocal } from './api';
 import { Alert, Brand, Button, Heading } from './ui';
@@ -14,9 +14,11 @@ import { Equipment, Exercises, Scanner } from './exercises';
 import { Notifications, Quests, Reviews, Settings } from './rewards';
 import { Leaderboards } from './leaderboards';
 import { PrimaryNavigation } from './navigation';
+import { Attendance } from './attendance';
 
 const secondary = [
-  ['/profile', 'Profile', UserRound], ['/quests', 'Quests', Target], ['/leaderboards', 'Leaderboards', Trophy],
+  ['/attendance', 'Gym Attendance', MapPin], ['/profile', 'Profile', UserRound],
+  ['/quests', 'Quests', Target], ['/leaderboards', 'Leaderboards', Trophy],
   ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Gear],
 ];
 const preferenceKey = 'gymbrw:settings';
@@ -80,6 +82,7 @@ function App() {
       <Route path="/today" element={<Today user={user} />} />
       <Route path="/plan" element={<Plan />} />
       <Route path="/calendar" element={<Calendar />} />
+      <Route path="/attendance" element={<Attendance key={user?.id} memberId={user?.id} />} />
       <Route path="/progress" element={<Progress />} />
       <Route path="/exercises" element={<Exercises />} />
       <Route path="/exercises/scan" element={<Scanner />} />
