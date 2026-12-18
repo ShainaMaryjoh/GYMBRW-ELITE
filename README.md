@@ -1,8 +1,8 @@
 # GYMBRW - ELITE
 
 TEAM MEMBERS/COLLABORATORS:
-GARCISO, SHAINA MARYJOH J.
-REYES, SOPHIA FLORENCE C.
+GARCISO, SHAINA MARYJOH J. |
+REYES, SOPHIA FLORENCE C. |
 DINOY, ADRIAN NATHANIEL E.
 
 GYMBRW is a React and Spring Boot fitness app with a PostgreSQL database. It uses a session cookie and CSRF tokens through relative `/api` requests. Flyway builds the schema and loads the exercise, machine, muscle, and quest catalog.
